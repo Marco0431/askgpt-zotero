@@ -620,39 +620,90 @@ function decodeEntities(s: string): string {
 
 /* ============================ Markdown → 文本 ============================ */
 
+// Keep each construct anchored at its first character. Tokens inside a literal are skipped.
+const markdownMarkers = [
+  /^ {0,3}(?<fence>`{3,}|~{3,})(?<info>[^\r\n]*)/,
+  /^(?<indented>(?: {4}|\t)[^\r\n]*)/,
+  /(?<destination>!\[(?:\\.|[^\]\\\n])*\]\(|\]\()/,
+  /(?<tag><\/?(?<name>[a-z][\w:.-]*)(?:\s+(?:[a-z_:][\w:.-]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+)|hidden|open|disabled|checked|multiple|selected|reversed|controls))*\s*\/?>)/,
+  /`+|\\\(|\\\[|\$\$|\$/,
+]
+  .map((pattern) => pattern.source)
+  .join("|");
+const inlineHtml = new Set(
+  "a abbr b bdi bdo cite code data del dfn em i ins kbd label mark q rp rt ruby s samp small span strong sub sup time u var".split(
+    " ",
+  ),
+);
+const blockHtml = new Set(
+  "address area article aside audio base blockquote body br button canvas caption col colgroup datalist dd details dialog div dl dt embed fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 head header hgroup hr html iframe img input legend li link main menu meta meter nav noscript object ol optgroup option output p param picture pre progress script section select slot source style summary svg table tbody td template textarea tfoot th thead title tr track ul video wbr".split(
+    " ",
+  ),
+);
+
 /** Keep math and code verbatim while removing prose markup and embedded media. */
 export function mdToText(md: string): string {
   const source = String(md || "");
-  const markers =
-    /^ {0,3}(\x60{3,}|~{3,})([^\r\n]*)|^((?: {4}|\t)[^\r\n]*)|\x60+|\\\(|\\\[|\$\$|\$/gm;
+  const markers = new RegExp(markdownMarkers, "gim");
+  const literals: string[] = [];
+  // Escape NUL in ordinary input so a document can never impersonate a placeholder.
+  const plain = (value: string) => value.replace(/\0/g, "\0L");
+  const literal = (value: string) => "\0P" + (literals.push(value) - 1) + "\0";
+
   const absent = new Set<string>();
   let text = "";
   let from = 0;
   let match: RegExpExecArray | null;
   while ((match = markers.exec(source))) {
     const token = match[0];
+    const { destination, tag, name, fence, info, indented } = match.groups!;
     let end = -1;
-    if (match[1]) {
-      const fence = match[1];
-      if (fence[0] === "\x60" && match[2].includes("\x60")) continue;
-      const closers = /^ {0,3}(\x60+|~+)[ \t]*\r?$/gm;
+    let replacement: string | undefined;
+    if (destination) {
+      // Read a link destination as one token: it may contain math delimiters
+      // or balanced parentheses. Its visible label stays in the prose.
+      end = markdownDestinationEnd(source, markers.lastIndex);
+      if (end < 0) continue;
+      replacement = token.startsWith("!")
+        ? " "
+        : "](" + literal(source.slice(markers.lastIndex, end - 1)) + ")";
+    } else if (tag) {
+      const element = name.toLowerCase();
+      if (
+        !inlineHtml.has(element) &&
+        !blockHtml.has(element) &&
+        !element.includes("-")
+      )
+        continue;
+      end = markers.lastIndex;
+      if (/^<svg\b/i.test(token) && !token.endsWith("/>")) {
+        const close = /<\/svg\s*>/gi;
+        close.lastIndex = end;
+        if (close.exec(source)) end = close.lastIndex;
+      }
+      replacement = inlineHtml.has(element) ? "" : " ";
+    } else if (fence) {
+      if (fence[0] === "`" && info.includes("`")) continue;
+      const closers = /^ {0,3}(`+|~+)[ \t]*\r?$/gm;
       closers.lastIndex = markers.lastIndex;
       let close;
       while ((close = closers.exec(source))) {
         if (close[1][0] === fence[0] && close[1].length >= fence.length) break;
       }
       end = close ? closers.lastIndex : source.length;
-    } else if (match[3]) {
+    } else if (indented) {
       end = markers.lastIndex;
     } else {
       if (escapedAt(source, match.index)) continue;
+      if (token === "$" && /\s/.test(source.charAt(markers.lastIndex)))
+        continue;
       const closing = token === "\\(" ? "\\)" : token === "\\[" ? "\\]" : token;
       if (absent.has(closing)) continue;
       let at = markers.lastIndex;
       while ((at = source.indexOf(closing, at)) !== -1) {
         const after = at + closing.length;
-        if (token[0] === "\x60") {
-          if (source[at - 1] !== "\x60" && source[after] !== "\x60") {
+        if (token[0] === "`") {
+          if (source[at - 1] !== "`" && source[after] !== "`") {
             end = after;
             break;
           }
@@ -666,12 +717,35 @@ export function mdToText(md: string): string {
         absent.add(closing);
         continue;
       }
+      if (
+        token === "$" &&
+        (/\s/.test(source.charAt(end - 2)) ||
+          /\d/.test(source.charAt(end)) ||
+          source.slice(markers.lastIndex, end - 1).includes("\n"))
+      )
+        continue;
     }
-    text += cleanMarkdownProse(source, from, match.index);
-    text += source.slice(match.index, end);
+    text += plain(source.slice(from, match.index));
+    text += replacement ?? literal(source.slice(match.index, end));
     from = markers.lastIndex = end;
   }
-  return (text + cleanMarkdownProse(source, from, source.length)).trim();
+  text += plain(source.slice(from));
+  return cleanMarkdownProse(text)
+    .replace(/\0L|\0P(\d+)\0/g, (_, index) =>
+      index === undefined ? "\0" : literals[Number(index)],
+    )
+    .trim();
+}
+
+function markdownDestinationEnd(source: string, start: number): number {
+  let depth = 1;
+  for (let i = start; i < source.length; i++) {
+    if (source[i] === "\\") i++;
+    else if (source[i] === "(") depth++;
+    else if (source[i] === ")" && --depth === 0) return i + 1;
+    else if (source[i] === "\n") return -1;
+  }
+  return -1;
 }
 
 function escapedAt(text: string, index: number): boolean {
@@ -680,26 +754,23 @@ function escapedAt(text: string, index: number): boolean {
   return (index - start) % 2 === 1;
 }
 
-function cleanMarkdownProse(source: string, from: number, to: number): string {
-  // Keep line-anchored Markdown rules anchored to the document across literal spans.
-  const prefix = from > 0 && source[from - 1] !== "\n" ? "\0" : "";
-  const suffix = to < source.length && source[to] !== "\n" ? "\0" : "";
-  const text = prefix + source.slice(from, to) + suffix;
-  const cleaned = text
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/<svg\b[\s\S]*?<\/svg>/gi, " ")
-    .replace(/<img\b[^>]*>/gi, " ")
+function cleanMarkdownProse(text: string): string {
+  return text
+    .replace(/\[([^\]]*)\]\(\0P\d+\0\)/g, "$1")
     .replace(/^ {0,3}#{1,6}[ \t]+/gm, "")
     .replace(/(\*{1,2})([^*\n]+)\1/g, "$2")
+    .replace(
+      /(^|[^\p{L}\p{N}_])(_{1,2})(?=\S)([^\n]*?\S)\2(?![\p{L}\p{N}_])/gu,
+      "$1$3",
+    )
     .replace(/^ {0,3}>[ \t]?/gm, "")
     .replace(/&nbsp;/g, " ")
     .replace(/&amp;/g, "&")
     .replace(/&#39;/g, "'")
     .replace(/&quot;/g, '"')
     .replace(/^\s*\|?[\s:|-]+\|?\s*$/gm, "")
+    .replace(/[ \t]+/g, " ")
     .replace(/\n{3,}/g, "\n\n");
-  return cleaned.slice(prefix.length, cleaned.length - suffix.length);
 }
 
 /* ============================ HTML ↔ 伴生 Markdown ============================ */

@@ -201,6 +201,37 @@ export function registerFulltextTests(
       assert.equal(result.text, ["Method", ...math, ...code].join("\n"));
     });
 
+    it("cleans ordinary markup and media around literal math and code", async function () {
+      const f = fixture();
+      const samples = [
+        [
+          "<p>A <strong>method</strong> with <em>results</em>.</p>",
+          "A method with results.",
+        ],
+        [
+          "_ordinary_ __bold__ and snake_case, x_i + y_j",
+          "ordinary bold and snake_case, x_i + y_j",
+        ],
+        ["x<y and z>w; x<y>z", "x<y and z>w; x<y>z"],
+        ["![plot $x_i$](https://example.invalid/`file`/(a).png) next", "next"],
+        [
+          "[read $x_i$](https://example.invalid/$one/`x`/(part)) next",
+          "read $x_i$ next",
+        ],
+        [
+          'Before <svg width="20"><text>$a + `b`</text></svg> after.',
+          "Before after.",
+        ],
+        ['Types <img src="plot-$x$.png" alt="`test`"/> here.', "Types here."],
+        ["**$x_i$** and _`name_here`_", "$x_i$ and `name_here`"],
+        ["Price $5 [link](/sample) then $10.", "Price $5 link then $10."],
+        ["A \0P0\0 and $x_i$", "A \0P0\0 and $x_i$"],
+      ];
+      for (const [source, expected] of samples) {
+        assert.equal(f.module.mdToText(source), expected, source);
+      }
+    });
+
     it("never substitutes another selected paper when an explicit reader cannot be read", async function () {
       const f = fixture();
       const current = f.attachment(1);
