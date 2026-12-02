@@ -10,6 +10,8 @@ Open the AskGPT panel and choose **Settings** beside the question box. Ordinary 
 2. Click **Test connection** to send a short text prompt using the values on screen.
 3. Click **Save and return** to apply them. **Cancel**, **×**, or **Esc** discards edits, including the language preview.
 
+<img src="images/askgpt-settings.jpg" width="620" alt="Model settings showing the API URL field, model picker and connection test" />
+
 The default language follows Zotero. Choose English or Simplified Chinese to switch the interface and its built-in prompt. You can request a different answer language in any question, or edit the system prompt under **Reading and answers**. Existing conversations keep their original language. Zotero's own **Settings → AskGPT** also exposes the core API fields.
 
 ### Web search
@@ -24,6 +26,8 @@ DeepSeek documents this tool for `deepseek-v4-pro` at `https://api.deepseek.com/
 - **Follow-up questions.** Selecting another passage changes the focus of the next question. Conversation history stays with the paper during the current Zotero session. Use **Save note** to keep an answer in your library.
 - **Figures.** Paste an image or use the image button. You can review and remove attachments before sending. PNG, JPEG, and WebP are supported, up to four per message, 8 MB each and 20 MB combined. The model must accept images via `image_url` for Chat Completions or `input_image` for Responses.
 - **Panel controls.** Drag the title bar to move the panel or a resize handle to change its size. The toolbar button toggles it. `Ctrl+K` (`Cmd+K` on macOS) focuses the question box. If you use the shortcut from a second Zotero window, it brings the existing panel forward.
+
+<img src="images/askgpt-math.jpg" width="620" alt="An example answer rendered as an equation and a table of symbols" />
 
 ## Data and costs
 

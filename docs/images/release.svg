@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="92" height="20" role="img" aria-label="Release: latest">
+  <title>Release: latest</title>
+  <path fill="#555" d="M0 0h49v20H0z"/>
+  <path fill="#0969da" d="M49 0h43v20H49z"/>
+  <g fill="#fff" font-family="Verdana, Geneva, sans-serif" font-size="11" text-anchor="middle">
+    <text x="24.5" y="14">Release</text>
+    <text x="70.5" y="14">latest</text>
+  </g>
+</svg>
