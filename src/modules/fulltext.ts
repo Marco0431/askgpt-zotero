@@ -620,33 +620,86 @@ function decodeEntities(s: string): string {
 
 /* ============================ Markdown → 文本 ============================ */
 
-/**
- * Markdown → 纯文本，保留 LaTeX 公式（$...$ / $$...$$），
- * 剥掉 base64 图片、链接地址、代码围栏标记等噪音。
- */
+/** Keep math and code verbatim while removing prose markup and embedded media. */
 export function mdToText(md: string): string {
-  return String(md || "")
-    .replace(/!\[[^\]]*\]\(\s*data:[^)]*\)/g, " ")
+  const source = String(md || "");
+  const markers =
+    /^ {0,3}(\x60{3,}|~{3,})([^\r\n]*)|^((?: {4}|\t)[^\r\n]*)|\x60+|\\\(|\\\[|\$\$|\$/gm;
+  const absent = new Set<string>();
+  let text = "";
+  let from = 0;
+  let match: RegExpExecArray | null;
+  while ((match = markers.exec(source))) {
+    const token = match[0];
+    let end = -1;
+    if (match[1]) {
+      const fence = match[1];
+      if (fence[0] === "\x60" && match[2].includes("\x60")) continue;
+      const closers = /^ {0,3}(\x60+|~+)[ \t]*\r?$/gm;
+      closers.lastIndex = markers.lastIndex;
+      let close;
+      while ((close = closers.exec(source))) {
+        if (close[1][0] === fence[0] && close[1].length >= fence.length) break;
+      }
+      end = close ? closers.lastIndex : source.length;
+    } else if (match[3]) {
+      end = markers.lastIndex;
+    } else {
+      if (escapedAt(source, match.index)) continue;
+      const closing = token === "\\(" ? "\\)" : token === "\\[" ? "\\]" : token;
+      if (absent.has(closing)) continue;
+      let at = markers.lastIndex;
+      while ((at = source.indexOf(closing, at)) !== -1) {
+        const after = at + closing.length;
+        if (token[0] === "\x60") {
+          if (source[at - 1] !== "\x60" && source[after] !== "\x60") {
+            end = after;
+            break;
+          }
+        } else if (!escapedAt(source, at)) {
+          end = after;
+          break;
+        }
+        at = after;
+      }
+      if (end < 0) {
+        absent.add(closing);
+        continue;
+      }
+    }
+    text += cleanMarkdownProse(source, from, match.index);
+    text += source.slice(match.index, end);
+    from = markers.lastIndex = end;
+  }
+  return (text + cleanMarkdownProse(source, from, source.length)).trim();
+}
+
+function escapedAt(text: string, index: number): boolean {
+  let start = index;
+  while (start > 0 && text[start - 1] === "\\") start--;
+  return (index - start) % 2 === 1;
+}
+
+function cleanMarkdownProse(source: string, from: number, to: number): string {
+  // Keep line-anchored Markdown rules anchored to the document across literal spans.
+  const prefix = from > 0 && source[from - 1] !== "\n" ? "\0" : "";
+  const suffix = to < source.length && source[to] !== "\n" ? "\0" : "";
+  const text = prefix + source.slice(from, to) + suffix;
+  const cleaned = text
     .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
-    .replace(/\[([^\]]*)\]\((?:https?:|ftp:)?\/\/[^)]*\)/g, "$1")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/<svg[\s\S]*?<\/svg>/gi, " ")
-    .replace(/<img[^>]*>/gi, " ")
-    .replace(/```[\s\S]*?```/g, " ")
-    .replace(/`([^`\n]+)`/g, "$1")
-    .replace(/^\s*#{1,6}\s*/gm, "")
-    .replace(/(\*\*|__)([^*\n]+)\1/g, "$2")
-    .replace(/(\*|_)([^*\n]+)\1/g, "$2")
-    .replace(/^\s*>\s?/gm, "")
-    .replace(/<[^>]+>/g, " ")
+    .replace(/<svg\b[\s\S]*?<\/svg>/gi, " ")
+    .replace(/<img\b[^>]*>/gi, " ")
+    .replace(/^ {0,3}#{1,6}[ \t]+/gm, "")
+    .replace(/(\*{1,2})([^*\n]+)\1/g, "$2")
+    .replace(/^ {0,3}>[ \t]?/gm, "")
     .replace(/&nbsp;/g, " ")
     .replace(/&amp;/g, "&")
     .replace(/&#39;/g, "'")
     .replace(/&quot;/g, '"')
     .replace(/^\s*\|?[\s:|-]+\|?\s*$/gm, "")
-    .replace(/[ \t]+/g, " ")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
+    .replace(/\n{3,}/g, "\n\n");
+  return cleaned.slice(prefix.length, cleaned.length - suffix.length);
 }
 
 /* ============================ HTML ↔ 伴生 Markdown ============================ */

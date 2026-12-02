@@ -172,6 +172,35 @@ export function registerFulltextTests(
       assert.equal(result.title, "Paper 10");
     });
 
+    it("preserves scientific notation, comparisons and source code in Markdown attachments", async function () {
+      const f = fixture();
+      const math = [
+        "$x_i + y_j$ and $a_1$ > $b_2$",
+        "Compare x < y and z > w.",
+        "\\(x_i < y_j\\) then \\[A_{ij} > 0\\]",
+        "$$\nf_i(x_j) < g_j(x_i)\n$$",
+      ];
+      const code = [
+        "Inline: ``a_`b < c && d > e``",
+        "````python",
+        "    if a_i < b_j and c > d:",
+        "        print('<img alt=\"literal\">')",
+        "```",
+        "````",
+        "~~~js",
+        "const x_y = '[keep](url)';",
+        "~~~",
+      ];
+      const source = [
+        "# Method",
+        ...math,
+        ...code,
+        "![plot](data:image/png;base64,AAAA)",
+      ].join("\n");
+      const result = await f.read(f.attachment(1, "md", source));
+      assert.equal(result.text, ["Method", ...math, ...code].join("\n"));
+    });
+
     it("never substitutes another selected paper when an explicit reader cannot be read", async function () {
       const f = fixture();
       const current = f.attachment(1);
