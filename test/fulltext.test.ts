@@ -172,6 +172,66 @@ export function registerFulltextTests(
       assert.equal(result.title, "Paper 10");
     });
 
+    it("preserves scientific notation, comparisons and source code in Markdown attachments", async function () {
+      const f = fixture();
+      const math = [
+        "$x_i + y_j$ and $a_1$ > $b_2$",
+        "Compare x < y and z > w.",
+        "\\(x_i < y_j\\) then \\[A_{ij} > 0\\]",
+        "$$\nf_i(x_j) < g_j(x_i)\n$$",
+      ];
+      const code = [
+        "Inline: ``a_`b < c && d > e``",
+        "````python",
+        "    if a_i < b_j and c > d:",
+        "        print('<img alt=\"literal\">')",
+        "```",
+        "````",
+        "~~~js",
+        "const x_y = '[keep](url)';",
+        "~~~",
+      ];
+      const source = [
+        "# Method",
+        ...math,
+        ...code,
+        "![plot](data:image/png;base64,AAAA)",
+      ].join("\n");
+      const result = await f.read(f.attachment(1, "md", source));
+      assert.equal(result.text, ["Method", ...math, ...code].join("\n"));
+    });
+
+    it("cleans ordinary markup and media around literal math and code", async function () {
+      const f = fixture();
+      const samples = [
+        [
+          "<p>A <strong>method</strong> with <em>results</em>.</p>",
+          "A method with results.",
+        ],
+        [
+          "_ordinary_ __bold__ and snake_case, x_i + y_j",
+          "ordinary bold and snake_case, x_i + y_j",
+        ],
+        ["x<y and z>w; x<y>z", "x<y and z>w; x<y>z"],
+        ["![plot $x_i$](https://example.invalid/`file`/(a).png) next", "next"],
+        [
+          "[read $x_i$](https://example.invalid/$one/`x`/(part)) next",
+          "read $x_i$ next",
+        ],
+        [
+          'Before <svg width="20"><text>$a + `b`</text></svg> after.',
+          "Before after.",
+        ],
+        ['Types <img src="plot-$x$.png" alt="`test`"/> here.', "Types here."],
+        ["**$x_i$** and _`name_here`_", "$x_i$ and `name_here`"],
+        ["Price $5 [link](/sample) then $10.", "Price $5 link then $10."],
+        ["A \0P0\0 and $x_i$", "A \0P0\0 and $x_i$"],
+      ];
+      for (const [source, expected] of samples) {
+        assert.equal(f.module.mdToText(source), expected, source);
+      }
+    });
+
     it("never substitutes another selected paper when an explicit reader cannot be read", async function () {
       const f = fixture();
       const current = f.attachment(1);
