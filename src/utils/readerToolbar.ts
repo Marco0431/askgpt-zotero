@@ -24,8 +24,8 @@ export function readerHostWindow(reader: any, doc?: Document): Window | null {
   try {
     return (
       reader?._window ||
-      reader?._iframe?.ownerGlobal ||
-      (doc?.defaultView?.frameElement as any)?.ownerGlobal ||
+      reader?._iframe?.ownerDocument?.defaultView ||
+      doc?.defaultView?.frameElement?.ownerDocument?.defaultView ||
       null
     );
   } catch {

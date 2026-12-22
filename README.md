@@ -9,7 +9,7 @@
 
 Select a passage in Zotero, press **Ctrl+K** (**Cmd+K** on Mac), and ask a question with the paper still in view.
 
-[Download askgpt.xpi](https://github.com/Marco0431/askgpt-zotero/releases/latest/download/askgpt.xpi) · [Install and try](#install-and-try) · [User guide](docs/guide.md)
+[Download askgpt.xpi](https://github.com/Marco0431/askgpt-zotero/releases/latest/download/askgpt.xpi) for Zotero 7–11 · [Install and try](#install-and-try) · [User guide](docs/guide.md)
 
 ## Interface preview
 

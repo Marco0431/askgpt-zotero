@@ -9,32 +9,17 @@
   "use strict";
 
   /* ---------- Zotero / 环境 ---------- */
-  function getZotero() {
-    // iframe 面板：frameElement.ownerGlobal 是 Zotero 主窗口
+  // Resolve the panel's own window even when another Zotero window has focus.
+  function getHostWindow() {
     try {
-      const owner =
-        window.frameElement && window.frameElement.ownerGlobal
-          ? window.frameElement.ownerGlobal
-          : null;
-      if (owner && owner.Zotero) return owner.Zotero;
-    } catch (e) {}
-    // 旧独立窗口：opener 即主窗口
-    try {
-      if (window.opener && window.opener.Zotero) return window.opener.Zotero;
-    } catch (e) {}
-    try {
-      const mediator =
-        window.Services?.wm ||
-        Services.wm ||
-        Components?.classes?.[
-          "@mozilla.org/appshell/window-browser;1"
-        ]?.getService(Components.interfaces.nsIWindowMediator);
-      const win = mediator.getMostRecentWindow("navigator:browser");
-      if (win && win.Zotero) return win.Zotero;
-    } catch (e) {}
-    return null;
+      return (
+        window.frameElement?.ownerDocument?.defaultView || window.opener || null
+      );
+    } catch {
+      return null;
+    }
   }
-  const Zotero = getZotero();
+  const Zotero = getHostWindow()?.Zotero;
   const ADDN = "extensions.askgpt.";
   const i18n = window.AskGPTI18n;
   const t = (key, variables) => i18n.t(key, variables);
@@ -100,30 +85,8 @@
 
   /* ---------- 主进程会话存取 ---------- */
   // 会话存在 Zotero.AskGPT.data.sessions[sessionKey]，面板隐藏再开不丢。
-  // 面板是主窗口内的 iframe，通过 frameElement.ownerGlobal 拿主窗口的 Zotero。
   function getAskGPT() {
-    try {
-      // iframe 内：frameElement.ownerGlobal 是 Zotero 主窗口
-      const owner =
-        window.frameElement && window.frameElement.ownerGlobal
-          ? window.frameElement.ownerGlobal
-          : null;
-      if (owner && owner.Zotero && owner.Zotero.AskGPT) {
-        return owner.Zotero.AskGPT;
-      }
-      // 兜底：独立窗口模式（旧）
-      if (
-        window.opener &&
-        window.opener.Zotero &&
-        window.opener.Zotero.AskGPT
-      ) {
-        return window.opener.Zotero.AskGPT;
-      }
-      if (Zotero && Zotero.AskGPT) return Zotero.AskGPT;
-      return null;
-    } catch (e) {
-      return null;
-    }
+    return Zotero?.AskGPT;
   }
   function loadSession(session) {
     // 从主进程会话恢复：前缀 + 历史
@@ -360,7 +323,7 @@
     let H = clampNum(h, PANEL_H_MIN, PANEL_H_MAX, DEFAULT_PANEL_SIZE.h);
     // 不要让面板超出 Zotero 主窗口（宽 −40 / 高 −80）
     try {
-      const win = fe.ownerGlobal || window.parent;
+      const win = getHostWindow();
       if (win && win.innerWidth) {
         W = Math.min(W, Math.max(PANEL_W_MIN, win.innerWidth - 40));
       }
@@ -733,18 +696,6 @@
   //   payload = { loading, selection, itemTitle, contextText, contextLabel,
   //               contextChars, truncated, session }
   // 兼容旧调用：若传入字符串，直接当作 selection
-  function getHostWindow() {
-    try {
-      return (
-        window.frameElement?.ownerDocument?.defaultView ||
-        window.frameElement?.ownerGlobal ||
-        window.opener ||
-        null
-      );
-    } catch {
-      return null;
-    }
-  }
   function getPopupState() {
     try {
       const host = getHostWindow();
@@ -1796,7 +1747,7 @@
       setStatusKey("context.wait");
       return;
     }
-    const z = getZotero();
+    const z = getHostWindow()?.Zotero;
     if (!z) {
       setStatusKey("note.noZotero");
       return;

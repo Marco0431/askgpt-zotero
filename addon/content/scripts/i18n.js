@@ -11,19 +11,11 @@
   let zotero = null;
   try {
     zotero =
-      window.frameElement?.ownerGlobal?.Zotero ||
+      window.frameElement?.ownerDocument?.defaultView?.Zotero ||
       window.opener?.Zotero ||
       window.Zotero;
   } catch {
     // A standalone preview may not have a host window.
-  }
-  if (!zotero) {
-    try {
-      zotero =
-        window.Services?.wm?.getMostRecentWindow("navigator:browser")?.Zotero;
-    } catch {
-      // The browser language remains available as a fallback.
-    }
   }
   let selected = "auto";
   function setLanguage(value) {

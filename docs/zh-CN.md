@@ -10,7 +10,7 @@
 
 在 Zotero 里选中一段论文，按 **Ctrl+K**（Mac 用 **Cmd+K**），就能对照原文提问。
 
-[下载 askgpt.xpi](https://github.com/Marco0431/askgpt-zotero/releases/latest/download/askgpt.xpi) · [快速开始](#快速开始) · [使用手册](guide.zh-CN.md)
+[下载 askgpt.xpi](https://github.com/Marco0431/askgpt-zotero/releases/latest/download/askgpt.xpi)（适用于 Zotero 7–11） · [快速开始](#快速开始) · [使用手册](guide.zh-CN.md)
 
 ## 界面预览
 
