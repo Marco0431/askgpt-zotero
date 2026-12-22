@@ -280,7 +280,6 @@ describe("AskGPT settings and image interaction", function () {
       innerWidth: 900,
       innerHeight: 520,
       frameElement: {
-        ownerGlobal: hostWindow,
         ownerDocument: { defaultView: hostWindow },
         style: {},
         getBoundingClientRect: () => ({ width: 900, height: 520 }),

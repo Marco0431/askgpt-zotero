@@ -289,6 +289,25 @@ describe("AskGPT reader toolbar", function () {
     assert.isNull(ui.attach());
   });
 
+  it("rebinds a moved reader to its new window without duplicating the button", async function () {
+    const ui = harness();
+    const old = ui.attach();
+    const target = host();
+    ui.reader._window = target;
+    const moved = ui.attach();
+    ui.controller.remove(ui.window);
+    assert.isFalse(old.isConnected);
+    assert.isTrue(moved.isConnected);
+    assert.lengthOf(ui.doc.querySelectorAll("#askgpt-toolbar-button"), 1);
+    old.dispatchEvent(event(ui.doc, "click"));
+    moved.dispatchEvent(event(ui.doc, "click"));
+    assert.lengthOf(ui.calls, 1);
+    assert.strictEqual(ui.calls[0].window, target);
+    ui.complete();
+    await Promise.resolve();
+    ui.controller.destroy();
+  });
+
   it("cleans only the requested window and initializes existing open-panel state", function () {
     const ui = harness();
     ui.publish({ visible: true });
@@ -307,7 +326,9 @@ describe("AskGPT reader toolbar", function () {
     ui.controller.destroy();
     assert.isFalse(second.isConnected);
     assert.strictEqual(
-      readerHostWindow({ _iframe: { ownerGlobal: secondWindow } }),
+      readerHostWindow({
+        _iframe: { ownerDocument: { defaultView: secondWindow } },
+      }),
       secondWindow,
     );
     assert.isNull(

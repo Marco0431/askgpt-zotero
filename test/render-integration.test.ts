@@ -54,7 +54,6 @@ describe("AskGPT real renderer integration", function () {
       innerWidth: 900,
       innerHeight: 520,
       frameElement: {
-        ownerGlobal: frameHost,
         ownerDocument: { defaultView: frameHost },
         style: {},
         getBoundingClientRect: () => ({ width: 900, height: 520 }),
